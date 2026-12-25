@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'booking_screen.dart';
 
 class BarberDetailScreen extends StatelessWidget {
-
   final String name;
   final String experience;
   final String image;
@@ -16,44 +15,42 @@ class BarberDetailScreen extends StatelessWidget {
     required this.rating,
   });
 
+  Widget service(String name, String time, String price) {
+    return Card(
+      child: ListTile(
+        title: Text(name),
+        subtitle: Text(time),
+        trailing: Text(price),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-
       appBar: AppBar(
         title: Text('Barber Details'),
       ),
-
       body: ListView(
         padding: EdgeInsets.all(20),
-
         children: [
-
-          ClipRRect(
-            borderRadius: BorderRadius.circular(15),
-
-            child: Image.asset(
-              image,
-              height: 220,
-              width: double.infinity,
-              fit: BoxFit.cover,
+          Center(
+            child: CircleAvatar(
+              radius: 75,
+              backgroundImage: AssetImage(image),
             ),
           ),
 
-          SizedBox(height: 20),
+          SizedBox(height: 15),
 
           Text(
             name,
             textAlign: TextAlign.center,
-
             style: TextStyle(
-              fontSize: 28,
+              fontSize: 26,
               fontWeight: FontWeight.bold,
             ),
           ),
-
-          SizedBox(height: 5),
 
           Text(
             experience,
@@ -64,15 +61,10 @@ class BarberDetailScreen extends StatelessWidget {
 
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-
             children: [
-
               Icon(Icons.star, color: Colors.amber),
-
               SizedBox(width: 5),
-
               Text('$rating Rating'),
-
             ],
           ),
 
@@ -86,11 +78,10 @@ class BarberDetailScreen extends StatelessWidget {
             ),
           ),
 
-          SizedBox(height: 10),
+          SizedBox(height: 8),
 
           Text(
-            '$name is a professional barber specializing '
-                'in modern haircuts and beard styling.',
+            '$name is a professional barber specializing in haircuts and beard styling.',
             style: TextStyle(fontSize: 16),
           ),
 
@@ -106,39 +97,14 @@ class BarberDetailScreen extends StatelessWidget {
 
           SizedBox(height: 10),
 
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.content_cut),
-              title: Text('Haircut'),
-              subtitle: Text('30 Minutes'),
-              trailing: Text('Rs. 400'),
-            ),
-          ),
-
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.face),
-              title: Text('Beard Trim'),
-              subtitle: Text('20 Minutes'),
-              trailing: Text('Rs. 200'),
-            ),
-          ),
-
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.water_drop),
-              title: Text('Hair Wash'),
-              subtitle: Text('15 Minutes'),
-              trailing: Text('Rs. 150'),
-            ),
-          ),
+          service('Haircut', '30 Minutes', 'Rs. 400'),
+          service('Beard Trim', '20 Minutes', 'Rs. 200'),
+          service('Hair Wash', '15 Minutes', 'Rs. 150'),
 
           SizedBox(height: 25),
 
           ElevatedButton(
-
             onPressed: () {
-
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -148,10 +114,8 @@ class BarberDetailScreen extends StatelessWidget {
                 ),
               );
             },
-
             child: Text('Book Appointment'),
           ),
-
         ],
       ),
     );

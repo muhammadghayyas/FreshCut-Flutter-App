@@ -9,63 +9,51 @@ class BarbersScreen extends StatefulWidget {
 }
 
 class _BarbersScreenState extends State<BarbersScreen> {
-
   String search = '';
 
   List<Map<String, String>> barbers = [
-
     {
       'name': 'Khalil',
       'experience': '5 Years Experience',
-      'image': 'assets/images/barber1.jpg',
       'rating': '4.9',
+      'image': 'assets/images/barber1.jpg',
     },
-
     {
       'name': 'Ahmed',
       'experience': '3 Years Experience',
-      'image': 'assets/images/barber2.jpg',
       'rating': '4.7',
+      'image': 'assets/images/barber2.jpg',
     },
-
     {
       'name': 'Sunain',
       'experience': '4 Years Experience',
-      'image': 'assets/images/barber3.jpg',
       'rating': '4.8',
+      'image': 'assets/images/barber3.jpg',
     },
-
   ];
 
   @override
   Widget build(BuildContext context) {
-
-    List<Map<String, String>> filteredBarbers = [];
+    List<Map<String, String>> result = [];
 
     for (var barber in barbers) {
-
       if (barber['name']!
           .toLowerCase()
           .contains(search.toLowerCase())) {
-
-        filteredBarbers.add(barber);
+        result.add(barber);
       }
     }
 
     return Column(
       children: [
-
         Padding(
           padding: EdgeInsets.all(15),
-
           child: TextField(
-
             decoration: InputDecoration(
-              hintText: 'Search barber...',
+              hintText: 'Search barber',
               prefixIcon: Icon(Icons.search),
               border: OutlineInputBorder(),
             ),
-
             onChanged: (value) {
               setState(() {
                 search = value;
@@ -74,90 +62,60 @@ class _BarbersScreenState extends State<BarbersScreen> {
           ),
         ),
 
+        if (result.isEmpty)
+          Text('No barber found'),
+
         Expanded(
-          child: filteredBarbers.isEmpty
-
-              ? Center(
-            child: Text('No barber found'),
-          )
-
-              : ListView.builder(
-
-            itemCount: filteredBarbers.length,
-
+          child: ListView.builder(
+            itemCount: result.length,
             itemBuilder: (context, index) {
-
-              var barber = filteredBarbers[index];
+              var barber = result[index];
 
               return Card(
-                margin: EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 7,
-                ),
-
+                margin: EdgeInsets.all(10),
                 child: ListTile(
+                  contentPadding: EdgeInsets.all(12),
 
                   leading: CircleAvatar(
-                    radius: 28,
-                    backgroundImage: AssetImage(
-                      barber['image']!,
-                    ),
+                    radius: 30,
+                    backgroundImage: AssetImage(barber['image']!),
                   ),
 
                   title: Text(
                     barber['name']!,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
+                      fontSize: 18,
                     ),
                   ),
 
                   subtitle: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
-
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-
                       Text(barber['experience']!),
 
                       Row(
                         children: [
-
-                          Icon(
-                            Icons.star,
-                            color: Colors.amber,
-                            size: 18,
-                          ),
-
+                          Icon(Icons.star, color: Colors.amber),
                           SizedBox(width: 5),
-
                           Text(barber['rating']!),
-
                         ],
                       ),
-
                     ],
                   ),
 
-                  trailing: Icon(
-                    Icons.arrow_forward_ios,
-                    size: 16,
-                  ),
+                  trailing: Icon(Icons.chevron_right),
 
                   onTap: () {
-
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) =>
-                            BarberDetailScreen(
-
-                              name: barber['name']!,
-                              experience:
-                              barber['experience']!,
-                              image: barber['image']!,
-                              rating: barber['rating']!,
-
-                            ),
+                        builder: (context) => BarberDetailScreen(
+                          name: barber['name']!,
+                          experience: barber['experience']!,
+                          rating: barber['rating']!,
+                          image: barber['image']!,
+                        ),
                       ),
                     );
                   },
@@ -166,7 +124,6 @@ class _BarbersScreenState extends State<BarbersScreen> {
             },
           ),
         ),
-
       ],
     );
   }

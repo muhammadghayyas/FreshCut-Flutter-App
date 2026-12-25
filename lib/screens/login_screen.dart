@@ -1,3 +1,4 @@
+import 'signup_screen.dart';
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
 
@@ -9,159 +10,142 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-
-  TextEditingController email = TextEditingController();
-  TextEditingController password = TextEditingController();
+  final formKey = GlobalKey<FormState>();
 
   bool hidePassword = true;
 
   void login() {
+    var form = formKey.currentState;
 
-    if (email.text.trim().isEmpty ||
-        password.text.isEmpty) {
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Please fill all fields'),
-        ),
-      );
-
-    } else if (!email.text.contains('@')) {
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Enter a valid email'),
-        ),
-      );
-
-    } else if (password.text.length < 6) {
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Password must be 6 characters'),
-        ),
-      );
-
-    } else {
-
+    if (form != null && form.validate()) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (context) => HomeScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => HomeScreen()),
       );
     }
   }
 
   @override
-  void dispose() {
-    email.dispose();
-    password.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    IconData passwordIcon = Icons.visibility_off;
+
+    if (hidePassword == false) {
+      passwordIcon = Icons.visibility;
+    }
+
     return Scaffold(
-
+      backgroundColor: Color(0xFFF7F7F7),
       body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.all(25),
-
-          children: [
-
-            SizedBox(height: 50),
-
-            Image.asset(
-              'assets/images/logo.png',
-              height: 100,
-            ),
-
-            Text(
-              'FreshCut',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
+        child: Form(
+          key: formKey,
+          child: ListView(
+            padding: EdgeInsets.all(25),
+            children: [
+              Image.asset(
+                'assets/images/logo.png',
+                height: 190,
               ),
-            ),
 
-            Text(
-              'Great Hair. Better You.',
-              textAlign: TextAlign.center,
-            ),
+              SizedBox(height: 20),
 
-            SizedBox(height: 40),
-
-            Text(
-              'Welcome Back',
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            Text('Login to book your next haircut.'),
-
-            SizedBox(height: 25),
-
-            TextField(
-              controller: email,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: 'Email Address',
-                prefixIcon: Icon(Icons.email),
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            SizedBox(height: 15),
-
-            TextField(
-              controller: password,
-              obscureText: hidePassword,
-
-              decoration: InputDecoration(
-                labelText: 'Password',
-                prefixIcon: Icon(Icons.lock),
-                border: OutlineInputBorder(),
-
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    hidePassword
-                        ? Icons.visibility_off
-                        : Icons.visibility,
-                  ),
-
-                  onPressed: () {
-                    setState(() {
-                      hidePassword = !hidePassword;
-                    });
-                  },
+              Text(
+                'Welcome Back',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-            ),
 
-            SizedBox(height: 25),
+              Text('Login to book your next haircut.'),
 
-            ElevatedButton(
-              onPressed: login,
-              child: Text('Log In'),
-            ),
+              SizedBox(height: 30),
 
-            TextButton(
-              onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => HomeScreen(),
+              // Email
+              TextFormField(
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: 'Email Address',
+                  prefixIcon: Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Enter your email';
+                  }
+
+                  if (!value.contains('@')) {
+                    return 'Enter a valid email';
+                  }
+
+                  return null;
+                },
+              ),
+
+              SizedBox(height: 20),
+
+              // Password
+              TextFormField(
+                obscureText: hidePassword,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: Icon(Icons.lock_outline),
+                  border: OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: Icon(passwordIcon),
+                    onPressed: () {
+                      setState(() {
+                        hidePassword = !hidePassword;
+                      });
+                    },
                   ),
-                );
-              },
-              child: Text('Continue as Guest'),
-            ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Enter your password';
+                  }
 
-          ],
+                  if (value.length < 6) {
+                    return 'Enter at least 6 characters';
+                  }
+
+                  return null;
+                },
+              ),
+
+              SizedBox(height: 25),
+
+              ElevatedButton(
+                onPressed: login,
+                child: Text('Log In'),
+              ),
+
+              SizedBox(height: 10),
+
+              TextButton(
+                onPressed: () {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => HomeScreen(),
+                    ),
+                  );
+                },
+                child: Text('Continue as Guest'),
+
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SignupScreen(),
+                    ),
+                  );
+                },
+                child: Text("Don't have an account? Sign Up"),
+              ),
+            ],
+          ),
         ),
       ),
     );
