@@ -1,82 +1,111 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'booking_data.dart';
 
-List<Map<String, String>> bookings = [];
-
-class MyBookingsScreen extends StatefulWidget {
+class MyBookingsScreen extends StatelessWidget {
   const MyBookingsScreen({super.key});
 
-  @override
-  State<MyBookingsScreen> createState() => _MyBookingsScreenState();
-}
+  Future<void> cancel(
+      BuildContext context,
+      String id,
+      String slotId,
+      ) async {
+    bool result = await confirm(
+      context,
+      'Cancel Booking',
+      'Are you sure you want to cancel?',
+    );
 
-class _MyBookingsScreenState extends State<MyBookingsScreen> {
+    if (!result || !context.mounted) return;
 
-  void cancelBooking(int index) {
-    setState(() {
-      bookings[index]['status'] = 'Cancelled';
-    });
+    try {
+      await cancelBooking(id, slotId);
+    } catch (e) {
+      if (context.mounted) {
+        showMessage(context, 'Unable to cancel booking');
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    var user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text('My Bookings')),
+        body: Center(child: Text('Please login first')),
+      );
+    }
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text('My Bookings'),
-      ),
-      body: Column(
-        children: [
-          if (bookings.isEmpty)
-            Padding(
-              padding: EdgeInsets.all(30),
-              child: Text('No bookings found'),
-            ),
+      appBar: AppBar(title: Text('My Bookings')),
+      body: StreamBuilder(
+        stream: db.collection('bookings')
+            .where('userId', isEqualTo: user.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Unable to load bookings'));
+          }
 
-          Expanded(
-            child: ListView.builder(
-              itemCount: bookings.length,
-              itemBuilder: (context, index) {
-                var booking = bookings[index];
+          var data = snapshot.data;
 
-                return Card(
-                  margin: EdgeInsets.all(12),
-                  child: Padding(
-                    padding: EdgeInsets.all(15),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${booking['barber']}',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
+          if (data == null) {
+            return Center(child: CircularProgressIndicator());
+          }
+
+          if (data.docs.isEmpty) {
+            return Center(child: Text('No bookings found'));
+          }
+
+          return ListView.builder(
+            itemCount: data.docs.length,
+            itemBuilder: (context, index) {
+              var doc = data.docs[index];
+              var booking = doc.data();
+
+              return Card(
+                margin: EdgeInsets.all(12),
+                child: Padding(
+                  padding: EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        booking['barberName'],
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
                         ),
+                      ),
 
-                        Divider(),
+                      Divider(),
 
-                        Text('Service: ${booking['service']}'),
-                        Text('Date: ${booking['date']}'),
-                        Text('Time: ${booking['time']}'),
-                        Text('Total: Rs. ${booking['price']}'),
-                        Text('Status: ${booking['status']}'),
+                      Text('Service: ${booking['service']}'),
+                      Text(bookingDate(booking['startAt'])),
+                      Text('Total: Rs. ${booking['price']}'),
+                      Text('Status: ${booking['status']}'),
 
-                        SizedBox(height: 10),
+                      if (booking['paid'] == true)
+                        Text('Payment Received'),
 
-                        if (booking['status'] == 'Pending')
-                          TextButton(
-                            onPressed: () {
-                              cancelBooking(index);
-                            },
-                            child: Text('Cancel Booking'),
-                          ),
-                      ],
-                    ),
+                      if (booking['status'] == 'Pending' &&
+                          booking['startAt'].toDate()
+                              .isAfter(DateTime.now()))
+                        TextButton(
+                          onPressed: () {
+                            cancel(context, doc.id, booking['slotId']);
+                          },
+                          child: Text('Cancel Booking'),
+                        ),
+                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

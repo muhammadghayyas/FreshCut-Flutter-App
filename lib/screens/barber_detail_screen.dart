@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'booking_screen.dart';
+import 'booking_data.dart';
 
 class BarberDetailScreen extends StatelessWidget {
+  final String barberId;
   final String name;
   final String experience;
   final String image;
@@ -9,18 +12,26 @@ class BarberDetailScreen extends StatelessWidget {
 
   const BarberDetailScreen({
     super.key,
+    required this.barberId,
     required this.name,
     required this.experience,
     required this.image,
     required this.rating,
   });
 
-  Widget service(String name, String time, String price) {
-    return Card(
-      child: ListTile(
-        title: Text(name),
-        subtitle: Text(time),
-        trailing: Text(price),
+  void openBooking(BuildContext context) {
+    if (FirebaseAuth.instance.currentUser == null) {
+      showMessage(context, 'Please login to book an appointment');
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BookingScreen(
+          barberId: barberId,
+          barberName: name,
+        ),
       ),
     );
   }
@@ -28,9 +39,7 @@ class BarberDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Barber Details'),
-      ),
+      appBar: AppBar(title: Text('Barber Details')),
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
@@ -52,10 +61,7 @@ class BarberDetailScreen extends StatelessWidget {
             ),
           ),
 
-          Text(
-            experience,
-            textAlign: TextAlign.center,
-          ),
+          Text(experience, textAlign: TextAlign.center),
 
           SizedBox(height: 10),
 
@@ -78,11 +84,8 @@ class BarberDetailScreen extends StatelessWidget {
             ),
           ),
 
-          SizedBox(height: 8),
-
           Text(
             '$name is a professional barber specializing in haircuts and beard styling.',
-            style: TextStyle(fontSize: 16),
           ),
 
           SizedBox(height: 25),
@@ -97,23 +100,18 @@ class BarberDetailScreen extends StatelessWidget {
 
           SizedBox(height: 10),
 
-          service('Haircut', '30 Minutes', 'Rs. 400'),
-          service('Beard Trim', '20 Minutes', 'Rs. 200'),
-          service('Hair Wash', '15 Minutes', 'Rs. 150'),
+          for (var item in services.entries)
+            Card(
+              child: ListTile(
+                title: Text(item.key),
+                trailing: Text('Rs. ${item.value}'),
+              ),
+            ),
 
           SizedBox(height: 25),
 
           ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => BookingScreen(
-                    barberName: name,
-                  ),
-                ),
-              );
-            },
+            onPressed: () => openBooking(context),
             child: Text('Book Appointment'),
           ),
         ],

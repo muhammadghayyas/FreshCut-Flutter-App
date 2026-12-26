@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'login_screen.dart';
 import 'my_bookings_screen.dart';
+import 'booking_data.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  void logout(BuildContext context) {
-    bookings.clear();
+  Future<void> logout(BuildContext context) async {
+    await FirebaseAuth.instance.signOut();
+
+    if (!context.mounted) return;
 
     Navigator.pushAndRemoveUntil(
       context,
@@ -15,26 +19,26 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void showMessage(BuildContext context, String title, String message) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-            },
-            child: Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    var user = FirebaseAuth.instance.currentUser;
+
+    String name = 'Guest User';
+    String email = 'Login to book appointments';
+    String buttonText = 'Log In';
+
+    if (user != null) {
+      name = 'FreshCut Customer';
+      email = '${user.email}';
+      buttonText = 'Log Out';
+
+      var displayName = user.displayName;
+
+      if (displayName != null && displayName.isNotEmpty) {
+        name = displayName;
+      }
+    }
+
     return ListView(
       padding: EdgeInsets.all(20),
       children: [
@@ -48,7 +52,7 @@ class ProfileScreen extends StatelessWidget {
         SizedBox(height: 15),
 
         Text(
-          'FreshCut Customer',
+          name,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 24,
@@ -56,27 +60,9 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
 
-        Text(
-          'Welcome to your profile',
-          textAlign: TextAlign.center,
-        ),
+        Text(email, textAlign: TextAlign.center),
 
         SizedBox(height: 30),
-
-        Card(
-          child: ListTile(
-            leading: Icon(Icons.person),
-            title: Text('Personal Information'),
-            trailing: Icon(Icons.chevron_right),
-            onTap: () {
-              showMessage(
-                context,
-                'Personal Information',
-                'Account details will appear after Firebase login.',
-              );
-            },
-          ),
-        ),
 
         Card(
           child: ListTile(
@@ -84,12 +70,16 @@ class ProfileScreen extends StatelessWidget {
             title: Text('My Bookings'),
             trailing: Icon(Icons.chevron_right),
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => MyBookingsScreen(),
-                ),
-              );
+              if (user == null) {
+                showMessage(context, 'Please login first');
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => MyBookingsScreen(),
+                  ),
+                );
+              }
             },
           ),
         ),
@@ -98,13 +88,8 @@ class ProfileScreen extends StatelessWidget {
           child: ListTile(
             leading: Icon(Icons.help_outline),
             title: Text('Help & Support'),
-            trailing: Icon(Icons.chevron_right),
             onTap: () {
-              showMessage(
-                context,
-                'Help & Support',
-                'FreshCut helps you find barbers and book appointments easily.',
-              );
+              showMessage(context, 'Welcome to FreshCut Support');
             },
           ),
         ),
@@ -112,10 +97,8 @@ class ProfileScreen extends StatelessWidget {
         SizedBox(height: 25),
 
         ElevatedButton(
-          onPressed: () {
-            logout(context);
-          },
-          child: Text('Log Out'),
+          onPressed: () => logout(context),
+          child: Text(buttonText),
         ),
       ],
     );

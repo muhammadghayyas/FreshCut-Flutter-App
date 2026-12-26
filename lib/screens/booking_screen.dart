@@ -1,11 +1,16 @@
-import 'my_bookings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'booking_data.dart';
+import 'my_bookings_screen.dart';
 
 class BookingScreen extends StatefulWidget {
+  final String barberId;
   final String barberName;
 
   const BookingScreen({
     super.key,
+    required this.barberId,
     required this.barberName,
   });
 
@@ -20,31 +25,30 @@ class _BookingScreenState extends State<BookingScreen> {
   String service = 'Haircut';
   String time = '10:00 AM';
 
-  DateTime selectedDate = DateTime.now();
-
-  Map<String, int> services = {
-    'Haircut': 400,
-    'Beard Trim': 200,
-    'Hair Wash': 150,
-  };
-
-  List<String> times = [
-    '10:00 AM',
-    '11:00 AM',
-    '12:00 PM',
-    '02:00 PM',
-    '03:00 PM',
-    '04:00 PM',
-  ];
+  DateTime selectedDate = pakistanTime(DateTime.now());
+  bool saving = false;
 
   // Select date
   Future<void> selectDate() async {
-    DateTime today = DateTime.now();
+    if (saving) return;
+
+    var now = pakistanTime(DateTime.now());
+    var today = DateTime(now.year, now.month, now.day);
+
+    var initial = DateTime(
+      selectedDate.year,
+      selectedDate.month,
+      selectedDate.day,
+    );
+
+    if (initial.isBefore(today)) {
+      initial = today;
+    }
 
     var date = await showDatePicker(
       context: context,
-      initialDate: selectedDate,
-      firstDate: DateTime(today.year, today.month, today.day),
+      initialDate: initial,
+      firstDate: today,
       lastDate: today.add(Duration(days: 30)),
     );
 
@@ -55,66 +59,115 @@ class _BookingScreenState extends State<BookingScreen> {
     }
   }
 
-  // Check booking
-  void confirmBooking() {
-    if (name.text.trim().isEmpty ||
-        !RegExp(r'^[0-9]{11}$').hasMatch(phone.text)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enter name and valid phone number')),
-      );
+  // Save appointment
+  Future<void> confirmBooking() async {
+    if (saving) return;
+
+    var user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      showMessage(context, 'Please login first');
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Booking Summary'),
-        content: Text(
-          'Name: ${name.text}\n'
-              'Phone: ${phone.text}\n'
-              'Barber: ${widget.barberName}\n'
-              'Service: $service\n'
-              'Date: ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}\n'
-              'Time: $time\n'
-              'Total: Rs. ${services[service]}\n'
-              'Payment: Cash at Salon\n\n'
-              ,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-            },
-            child: Text('Cancel'),
-          ),
+    if (name.text.trim().isEmpty ||
+        !RegExp(r'^03[0-9]{9}$').hasMatch(phone.text.trim())) {
+      showMessage(context, 'Enter valid name and phone number');
+      return;
+    }
 
-          TextButton(
-            onPressed: () {
-              bookings.add({
-                'barber': widget.barberName,
-                'customer': name.text,
-                'phone': phone.text,
-                'service': service,
-                'date': '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
-                'time': time,
-                'price': '${services[service]}',
-                'status': 'Pending',
-              });
+    var hour = hours[time];
+    var price = services[service];
 
-              Navigator.pop(dialogContext);
+    if (hour == null || price == null) return;
 
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => MyBookingsScreen(),
-                ),
-              );
-            },
-            child: Text('Confirm'),
-          ),
-        ],
-      ),
-    );
+    var start = DateTime.utc(
+      selectedDate.year,
+      selectedDate.month,
+      selectedDate.day,
+      hour,
+    ).subtract(Duration(hours: 5));
+
+    if (!start.isAfter(DateTime.now())) {
+      showMessage(context, 'Please select a future time');
+      return;
+    }
+
+    String slotId =
+        '${widget.barberId}_${start.millisecondsSinceEpoch}';
+
+    var booking = db.collection('bookings').doc();
+    var slot = db.collection('slots').doc(slotId);
+
+    var details = {
+      'userId': user.uid,
+      'barberId': widget.barberId,
+      'barberName': widget.barberName,
+      'customer': name.text.trim(),
+      'phone': phone.text.trim(),
+      'service': service,
+      'startAt': Timestamp.fromDate(start),
+      'price': price,
+      'status': 'Pending',
+      'paid': false,
+      'paidAt': null,
+      'slotId': slotId,
+    };
+
+    setState(() {
+      saving = true;
+    });
+
+    try {
+      bool result = await confirm(
+        context,
+        'Confirm Appointment',
+        '${widget.barberName}\n'
+            '$service\n'
+            '${bookingDate(Timestamp.fromDate(start))}\n'
+            'Total: Rs. $price\n'
+            'Payment: Cash at Salon',
+      );
+
+      if (!result || !mounted) return;
+
+      bool saved = await db.runTransaction<bool>((transaction) async {
+        var check = await transaction.get(slot);
+
+        if (check.exists) {
+          return false;
+        }
+
+        transaction.set(booking, details);
+        transaction.set(slot, {'bookingId': booking.id});
+
+        return true;
+      });
+
+      if (!mounted) return;
+
+      if (!saved) {
+        showMessage(context, 'This time is already booked');
+        return;
+      }
+
+      showMessage(context, 'Booking successful');
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => MyBookingsScreen()),
+      );
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'Unable to save booking');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          saving = false;
+        });
+      }
+    }
   }
 
   @override
@@ -127,9 +180,7 @@ class _BookingScreenState extends State<BookingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Book Appointment'),
-      ),
+      appBar: AppBar(title: Text('Book Appointment')),
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
@@ -145,6 +196,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
           TextField(
             controller: name,
+            enabled: !saving,
             decoration: InputDecoration(
               labelText: 'Your Name',
               border: OutlineInputBorder(),
@@ -155,6 +207,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
           TextField(
             controller: phone,
+            enabled: !saving,
             keyboardType: TextInputType.phone,
             maxLength: 11,
             decoration: InputDecoration(
@@ -178,7 +231,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
             ],
             onChanged: (value) {
-              if (value != null) {
+              if (value != null && !saving) {
                 setState(() {
                   service = value;
                 });
@@ -206,14 +259,14 @@ class _BookingScreenState extends State<BookingScreen> {
             value: time,
             isExpanded: true,
             items: [
-              for (String item in times)
+              for (String item in hours.keys)
                 DropdownMenuItem(
                   value: item,
                   child: Text(item),
                 ),
             ],
             onChanged: (value) {
-              if (value != null) {
+              if (value != null && !saving) {
                 setState(() {
                   time = value;
                 });
@@ -230,8 +283,6 @@ class _BookingScreenState extends State<BookingScreen> {
               subtitle: Text('Cash at Salon'),
             ),
           ),
-
-          SizedBox(height: 15),
 
           Divider(),
 
@@ -255,6 +306,9 @@ class _BookingScreenState extends State<BookingScreen> {
             onPressed: confirmBooking,
             child: Text('Confirm Booking'),
           ),
+
+          if (saving)
+            Center(child: CircularProgressIndicator()),
         ],
       ),
     );

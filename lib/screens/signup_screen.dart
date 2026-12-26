@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -8,20 +9,72 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  final formKey = GlobalKey<FormState>();
+  TextEditingController name = TextEditingController();
+  TextEditingController email = TextEditingController();
+  TextEditingController password = TextEditingController();
 
   bool hidePassword = true;
+  bool loading = false;
 
-  void signup() {
-    var form = formKey.currentState;
+  // Create account
+  Future<void> signup() async {
+    if (loading) return;
 
-    if (form != null && form.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Registration form is valid')),
+    if (name.text.trim().isEmpty ||
+        !email.text.contains('@') ||
+        password.text.length < 6) {
+      showMessage('Enter valid name, email and password');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+    });
+
+    try {
+      await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email.text.trim(),
+        password: password.text,
       );
 
+      var user = FirebaseAuth.instance.currentUser;
+
+      if (user != null) {
+        await user.updateDisplayName(name.text.trim());
+      }
+
+      await FirebaseAuth.instance.signOut();
+
+      if (!mounted) return;
+
+      showMessage('Account created successfully');
       Navigator.pop(context);
+
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      showMessage(e.code);
+    } finally {
+      if (mounted) {
+        setState(() {
+          loading = false;
+        });
+      }
     }
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    email.dispose();
+    password.dispose();
+    super.dispose();
   }
 
   @override
@@ -31,104 +84,90 @@ class _SignupScreenState extends State<SignupScreen> {
       appBar: AppBar(
         title: Text('Sign Up'),
       ),
-      body: Form(
-        key: formKey,
-        child: ListView(
-          padding: EdgeInsets.all(25),
-          children: [
-            Image.asset(
-              'assets/images/logo.png',
-              height: 150,
+      body: ListView(
+        padding: EdgeInsets.all(25),
+        children: [
+          Image.asset(
+            'assets/images/logo.png',
+            height: 150,
+          ),
+
+          SizedBox(height: 20),
+
+          Text(
+            'Create Account',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
             ),
+          ),
 
-            SizedBox(height: 20),
+          Text('Join FreshCut today!'),
 
-            Text(
-              'Create Account',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
+          SizedBox(height: 25),
+
+          TextField(
+            controller: name,
+            decoration: InputDecoration(
+              labelText: 'Full Name',
+              prefixIcon: Icon(Icons.person),
+              border: OutlineInputBorder(),
+            ),
+          ),
+
+          SizedBox(height: 15),
+
+          TextField(
+            controller: email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: InputDecoration(
+              labelText: 'Email Address',
+              prefixIcon: Icon(Icons.email),
+              border: OutlineInputBorder(),
+            ),
+          ),
+
+          SizedBox(height: 15),
+
+          TextField(
+            controller: password,
+            obscureText: hidePassword,
+            decoration: InputDecoration(
+              labelText: 'Password',
+              prefixIcon: Icon(Icons.lock),
+              border: OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: Icon(Icons.visibility),
+                onPressed: () {
+                  setState(() {
+                    hidePassword = !hidePassword;
+                  });
+                },
               ),
             ),
+          ),
 
-            Text('Join FreshCut and book your next haircut.'),
+          SizedBox(height: 25),
 
-            SizedBox(height: 25),
+          ElevatedButton(
+            onPressed: signup,
+            child: Text('Create Account'),
+          ),
 
-            // Name
-            TextFormField(
-              decoration: InputDecoration(
-                labelText: 'Full Name',
-                prefixIcon: Icon(Icons.person),
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Enter your name';
-                }
-                return null;
-              },
+          if (loading)
+            Center(
+              child: CircularProgressIndicator(),
             ),
 
-            SizedBox(height: 15),
-
-            // Email
-            TextFormField(
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: 'Email Address',
-                prefixIcon: Icon(Icons.email),
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || !value.contains('@')) {
-                  return 'Enter a valid email';
-                }
-                return null;
-              },
-            ),
-
-            SizedBox(height: 15),
-
-            // Password
-            TextFormField(
-              obscureText: hidePassword,
-              decoration: InputDecoration(
-                labelText: 'Password',
-                prefixIcon: Icon(Icons.lock),
-                border: OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  icon: Icon(Icons.visibility),
-                  onPressed: () {
-                    setState(() {
-                      hidePassword = !hidePassword;
-                    });
-                  },
-                ),
-              ),
-              validator: (value) {
-                if (value == null || value.length < 6) {
-                  return 'Enter at least 6 characters';
-                }
-                return null;
-              },
-            ),
-
-            SizedBox(height: 25),
-
-            ElevatedButton(
-              onPressed: signup,
-              child: Text('Create Account'),
-            ),
-
-            TextButton(
-              onPressed: () {
+          TextButton(
+            onPressed: () {
+              if (!loading) {
                 Navigator.pop(context);
-              },
-              child: Text('Already have an account? Login'),
-            ),
-          ],
-        ),
+              }
+            },
+            child: Text('Already have an account? Login'),
+          ),
+        ],
       ),
     );
   }

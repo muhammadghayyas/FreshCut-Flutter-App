@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'barber_detail_screen.dart';
 
 class BarbersScreen extends StatefulWidget {
@@ -11,39 +12,12 @@ class BarbersScreen extends StatefulWidget {
 class _BarbersScreenState extends State<BarbersScreen> {
   String search = '';
 
-  List<Map<String, String>> barbers = [
-    {
-      'name': 'Khalil',
-      'experience': '5 Years Experience',
-      'rating': '4.9',
-      'image': 'assets/images/barber1.jpg',
-    },
-    {
-      'name': 'Ahmed',
-      'experience': '3 Years Experience',
-      'rating': '4.7',
-      'image': 'assets/images/barber2.jpg',
-    },
-    {
-      'name': 'Sunain',
-      'experience': '4 Years Experience',
-      'rating': '4.8',
-      'image': 'assets/images/barber3.jpg',
-    },
-  ];
+  final barberStream = FirebaseFirestore.instance
+      .collection('barbers')
+      .snapshots();
 
   @override
   Widget build(BuildContext context) {
-    List<Map<String, String>> result = [];
-
-    for (var barber in barbers) {
-      if (barber['name']!
-          .toLowerCase()
-          .contains(search.toLowerCase())) {
-        result.add(barber);
-      }
-    }
-
     return Column(
       children: [
         Padding(
@@ -62,64 +36,92 @@ class _BarbersScreenState extends State<BarbersScreen> {
           ),
         ),
 
-        if (result.isEmpty)
-          Text('No barber found'),
-
         Expanded(
-          child: ListView.builder(
-            itemCount: result.length,
-            itemBuilder: (context, index) {
-              var barber = result[index];
+          child: StreamBuilder(
+            stream: barberStream,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(child: Text('Unable to load barbers'));
+              }
 
-              return Card(
-                margin: EdgeInsets.all(10),
-                child: ListTile(
-                  contentPadding: EdgeInsets.all(12),
+              var data = snapshot.data;
 
-                  leading: CircleAvatar(
-                    radius: 30,
-                    backgroundImage: AssetImage(barber['image']!),
-                  ),
+              if (data == null) {
+                return Center(child: CircularProgressIndicator());
+              }
 
-                  title: Text(
-                    barber['name']!,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
+              List<Map<String, dynamic>> barbers = [];
 
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(barber['experience']!),
+              for (var doc in data.docs) {
+                var barber = doc.data();
 
-                      Row(
-                        children: [
-                          Icon(Icons.star, color: Colors.amber),
-                          SizedBox(width: 5),
-                          Text(barber['rating']!),
-                        ],
+                if (barber['active'] == false) {
+                  continue;
+                }
+
+                String name = barber['name'];
+
+                if (name.toLowerCase().contains(search.toLowerCase())) {
+                  barber['id'] = doc.id;
+                  barbers.add(barber);
+                }
+              }
+
+              if (barbers.isEmpty) {
+                return Center(child: Text('No barber found'));
+              }
+
+              return ListView.builder(
+                itemCount: barbers.length,
+                itemBuilder: (context, index) {
+                  var barber = barbers[index];
+
+                  return Card(
+                    margin: EdgeInsets.all(10),
+                    child: ListTile(
+                      contentPadding: EdgeInsets.all(12),
+                      leading: CircleAvatar(
+                        radius: 30,
+                        backgroundImage: AssetImage(barber['image']),
                       ),
-                    ],
-                  ),
-
-                  trailing: Icon(Icons.chevron_right),
-
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => BarberDetailScreen(
-                          name: barber['name']!,
-                          experience: barber['experience']!,
-                          rating: barber['rating']!,
-                          image: barber['image']!,
+                      title: Text(
+                        barber['name'],
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    );
-                  },
-                ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(barber['experience']),
+                          Row(
+                            children: [
+                              Icon(Icons.star, color: Colors.amber),
+                              SizedBox(width: 5),
+                              Text(barber['rating']),
+                            ],
+                          ),
+                        ],
+                      ),
+                      trailing: Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => BarberDetailScreen(
+                              barberId: barber['id'],
+                              name: barber['name'],
+                              experience: barber['experience'],
+                              rating: barber['rating'],
+                              image: barber['image'],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
               );
             },
           ),
